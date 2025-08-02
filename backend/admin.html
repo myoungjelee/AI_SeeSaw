@@ -1,0 +1,217 @@
+<!--
+============================================================================
+LEGACY: 프론트엔드 파일 (TODO: 제거 예정)
+프론트엔드는 별도 저장소로 분리되었습니다: https://github.com/J1STAR/news-gpt-frontend
+이 파일은 백엔드 저장소에서 제거될 예정입니다.
+============================================================================
+-->
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관리자 패널 - 이메일 인사이트 테스트</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            background: #0056b3;
+        }
+
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        input[type="email"] {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>📧 이메일 인사이트 테스트 패널</h1>
+
+        <div class="test-section">
+            <h3>1. 개별 이메일 발송 테스트</h3>
+            <input type="email" id="testEmail" placeholder="테스트할 이메일 주소 입력">
+            <button class="btn" onclick="sendTestInsight()">인사이트 발송</button>
+            <div id="sendResult" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. 모든 구독자에게 발송</h3>
+            <button class="btn" onclick="sendToAllSubscribers()">전체 구독자 발송</button>
+            <div id="allResult" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. 구독자 목록 확인</h3>
+            <button class="btn" onclick="getSubscribers()">구독자 보기</button>
+            <div id="subscribersResult" class="result" style="display:none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>4. 구독 테스트</h3>
+            <input type="email" id="subscribeEmail" placeholder="구독할 이메일 주소 입력">
+            <button class="btn" onclick="testSubscribe()">구독 테스트</button>
+            <div id="subscribeResult" class="result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        async function sendTestInsight() {
+            const email = document.getElementById('testEmail').value;
+            const resultDiv = document.getElementById('sendResult');
+
+            if (!email) {
+                showResult('sendResult', '이메일을 입력해주세요.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/v1/send-insights', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showResult('sendResult', `✅ 성공: ${result.message}`, 'success');
+                } else {
+                    showResult('sendResult', `❌ 오류: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showResult('sendResult', `❌ 네트워크 오류: ${error.message}`, 'error');
+            }
+        }
+
+        async function sendToAllSubscribers() {
+            try {
+                const response = await fetch('/api/v1/send-to-all-subscribers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showResult('allResult', `✅ ${result.message}`, 'success');
+                } else {
+                    showResult('allResult', `❌ 오류: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showResult('allResult', `❌ 네트워크 오류: ${error.message}`, 'error');
+            }
+        }
+
+        async function getSubscribers() {
+            try {
+                const response = await fetch('/api/v1/subscribers');
+                const result = await response.json();
+
+                if (response.ok) {
+                    const subscribersList = result.map(sub =>
+                        `${sub.email} (${sub.subscribed_at ? new Date(sub.subscribed_at).toLocaleDateString() : '날짜 없음'})`
+                    ).join('<br>');
+
+                    showResult('subscribersResult',
+                        `구독자 ${result.length}명:<br>${subscribersList || '구독자가 없습니다.'}`,
+                        'success'
+                    );
+                } else {
+                    showResult('subscribersResult', '구독자 목록을 가져올 수 없습니다.', 'error');
+                }
+            } catch (error) {
+                showResult('subscribersResult', `❌ 네트워크 오류: ${error.message}`, 'error');
+            }
+        }
+
+        async function testSubscribe() {
+            const email = document.getElementById('subscribeEmail').value;
+
+            if (!email) {
+                showResult('subscribeResult', '이메일을 입력해주세요.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/v1/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showResult('subscribeResult', `✅ 구독 성공: ${result.message}`, 'success');
+                } else {
+                    showResult('subscribeResult', `❌ 구독 실패: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showResult('subscribeResult', `❌ 네트워크 오류: ${error.message}`, 'error');
+            }
+        }
+
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = message;
+            element.className = `result ${type}`;
+            element.style.display = 'block';
+        }
+    </script>
+</body>
+
+</html>
